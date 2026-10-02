@@ -3,3 +3,4 @@ numpy
 pandas
 matplotlib
 python-docx
+setuptools<81
