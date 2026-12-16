@@ -1,6 +1,6 @@
 # Feature-Level Fusion Facial Recognition Analysis
 
-An empirical study of how subject gender and ambient lighting conditions affect the accuracy of a feature-level fusion facial recognition pipeline. Rather than relying on deep embeddings, this system extracts geometric facial landmarks (interocular distance, nose bridge, lip area) using `face_recognition` and compares them across subjects to produce similarity scores.
+An empirical study of how subject gender and ambient lighting conditions affect the accuracy of a feature-level fusion facial recognition pipeline. Rather than relying on deep embeddings, this system extracts geometric facial landmarks (interocular distance and lip area) using `face_recognition` and compares them across subjects to produce similarity scores.
 
 Performance is evaluated using Equal Error Rate (EER), d-prime (d'), Receiver Operating Characteristic (ROC) curves, and Detection Error Tradeoff (DET) curves.
 
@@ -12,8 +12,9 @@ Performance is evaluated using Equal Error Rate (EER), d-prime (d'), Receiver Op
 | `select_reference.py` | Selects a representative reference image per subject and copies it into `reference/`. |
 | `analyze_face_features.py` | Extracts geometric landmark features and exposes a shared `compare_geometry()` similarity function. |
 | `gender_test.py` | Runs reference-vs-probe comparisons grouped by gender. |
-| `lighting_test.py` | Buckets images into low/medium/high lighting and evaluates lighting influence on accuracy. |
+| `lighting_test.py` | Compares one random photo per person and records the brightness difference from the reference photo. |
 | `evaluator.py` | Generates ROC, DET, and score-distribution plots for each condition. |
+| `full_test.py` | Compares every photo with every reference face and reports EER with a 95% range. |
 
 ## Feature-Level Approach
 
@@ -33,7 +34,7 @@ Scores fall in (0, 1], with higher values indicating more similar geometry.
 
 ## Dataset
 
-The Caltech Faces 1999 dataset is used: 450 images of 27 individuals captured under controlled lighting and pose variation.
+The Caltech Faces 1999 dataset is used; this project uses 445 of its images, covering 26 people (16 men, 10 women).
 
 > California Institute of Technology. (1999). *Caltech Faces 1999 Dataset* [Data set]. CaltechDATA. <https://data.caltech.edu/records/6rjah-hdv18>
 
@@ -63,6 +64,7 @@ reference/
 results/
   gender/
   lighting/
+  full/
 faces_metadata.csv
 generate_metadata.py
 select_reference.py
@@ -70,6 +72,7 @@ analyze_face_features.py
 gender_test.py
 lighting_test.py
 evaluator.py
+full_test.py
 ```
 
 ## Running the Pipeline
@@ -98,6 +101,12 @@ Generate ROC, DET, and score-distribution plots:
 python3 evaluator.py
 ```
 
+Run the full test on every photo:
+
+```bash
+python3 full_test.py
+```
+
 ## Output
 
 Each test writes to its own subfolder under `results/`:
@@ -121,19 +130,36 @@ results/lighting/
   det_curve_low.png
   det_curve_medium.png
   det_curve_high.png
+results/full/
+  scores.csv
 ```
 
 ## Key Findings
 
-| Condition | EER | d' | Observation |
-|-----------|-----|----|-------------|
-| Male | 0.267 | 1.15 | Slightly higher error rate |
-| Female | 0.254 | 1.16 | Marginally better separation |
-| Low lighting | 0.294 | 0.95 | Degraded accuracy under poor light |
-| Medium lighting | 0.230 | 1.21 | Best accuracy and discriminability |
-| High lighting | 0.255 | 1.05 | Mild degradation from glare and specular highlights |
+Results from `full_test.py`, which compares every usable photo with every reference face:
 
-Lighting had a stronger influence on recognition performance than gender. Accuracy across male and female groups was comparable, suggesting minimal demographic bias in the geometric feature set.
+| Group | Same-person comparisons | EER | 95% range |
+|-------|------------------------:|----:|-----------|
+| All | 415 | 0.297 | 0.257-0.338 |
+| Men | 254 | 0.308 | 0.234-0.397 |
+| Women | 161 | 0.290 | 0.253-0.343 |
+| Small brightness difference (0-15) | 55 | 0.400 | 0.315-0.464 |
+| Medium brightness difference (15-40) | 120 | 0.283 | 0.244-0.320 |
+| Large brightness difference (40+) | 240 | 0.287 | 0.247-0.347 |
+
+- **Gender:** error rates for men and women were similar, and their ranges overlap.
+- **Lighting:** there was no clear pattern. Photos closer in brightness to the reference did not match better.
+- **Overall:** an error rate near 30% shows that eye distance and lip area alone are not enough to identify people reliably.
+
+### Why the results changed
+
+The first version tested one random photo per person. That gave only about 25 same-person comparisons, or 6 to 15 per group, so the results changed on every run. An earlier version of this README said lighting mattered more than gender. The full test does not support that.
+
+### Limitations
+
+- Only 26 people are included, so the ranges are wide.
+- Distances are in pixels and are not adjusted for how close the face is to the camera.
+- Four photos were skipped because no face was detected.
 
 ## References
 
